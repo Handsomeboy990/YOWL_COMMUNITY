@@ -63,7 +63,7 @@
                     <Icon name="arrow-up-from-bracket" aria-hidden="true" />
                     <span>{{ uploading === field.key ? 'Envoi...' : 'Choisir un fichier' }}</span>
                     <input :id="field.key" type="file" class="hidden"
-                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      accept="image/png,image/jpeg,image/webp"
                       @change="uploadImage(field.key, $event)" />
                   </label>
                   <button v-if="draft[field.key]" type="button"
