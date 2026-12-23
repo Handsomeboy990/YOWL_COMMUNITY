@@ -10,3 +10,12 @@ yowl-project/frontend/yowl-frontend/diag.mjs
 # Scripts et notes propres a une installation : ils contiennent des mots de
 # passe en clair le temps d'etre joues. Jamais versionnes.
 /local/
+
+# Signing keys, packed extensions and environment files never belong in the
+# repository: the extension key decides its identity, an .env holds secrets.
+*.pem
+*.crx
+*.key
+.env
+.env.*
+!.env.example
