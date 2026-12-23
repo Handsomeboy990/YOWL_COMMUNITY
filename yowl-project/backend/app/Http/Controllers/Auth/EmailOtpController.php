@@ -20,16 +20,13 @@ class EmailOtpController extends Controller
             return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
         }
         $user = User::where('email', $data['email'])->first();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['success' => false, 'message' => 'Utilisateur introuvable'], 404);
         }
         if ($user->hasVerifiedEmail()) {
             return response()->json(['success' => true, 'message' => 'Email déjà vérifié']);
         }
-        $code = (string) random_int(100000, 999999);
-        $user->email_verification_code = $code;
-        $user->email_verification_expires_at = now()->addMinutes(15);
-        $user->save();
+        $code = $user->issueVerificationCode();
 
         // L'envoi passe par le filet, comme à l'inscription.
         //
@@ -47,7 +44,7 @@ class EmailOtpController extends Controller
                 'success' => true,
                 'delivered' => false,
                 'message' => "Le code n'a pas pu être envoyé. Réessayez dans quelques minutes, "
-                    ."ou vérifiez vos indésirables si un code précédent vous est parvenu.",
+                    .'ou vérifiez vos indésirables si un code précédent vous est parvenu.',
             ], 202);
         }
 
@@ -57,6 +54,7 @@ class EmailOtpController extends Controller
             'message' => 'Code envoyé.',
         ]);
     }
+
     public function verify(Request $request)
     {
         $data = $request->only('email', 'code');
@@ -64,26 +62,37 @@ class EmailOtpController extends Controller
         if ($validator->fails()) {
             return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
         }
+
+        // Une adresse inconnue reçoit la même réponse qu'un mauvais code : la
+        // page de vérification ne sert pas à tester qui a un compte.
         $user = User::where('email', $data['email'])->first();
-        if (!$user) {
-            return response()->json(['success' => false, 'message' => 'Utilisateur introuvable'], 404);
+        if (! $user) {
+            return response()->json(['success' => false, 'message' => 'Code invalide.'], 422);
         }
         if ($user->hasVerifiedEmail()) {
             return response()->json(['success' => true, 'message' => 'Déjà vérifié']);
         }
-        if (!$user->email_verification_code || !$user->email_verification_expires_at) {
-            return response()->json(['success' => false, 'message' => 'Aucun code actif']);
+
+        $result = $user->checkVerificationCode((string) $data['code']);
+
+        if ($result !== 'valid') {
+            $message = match ($result) {
+                'none' => 'Aucun code actif. Demandez un nouveau code.',
+                'expired' => 'Code expiré. Demandez un nouveau code.',
+                'exhausted' => 'Trop d\'essais. Demandez un nouveau code.',
+                default => 'Code invalide.',
+            };
+
+            return response()->json(['success' => false, 'message' => $message], 422);
         }
-        if ($user->email_verification_expires_at->isPast()) {
-            return response()->json(['success' => false, 'message' => 'Code expiré']);
-        }
-        if ($user->email_verification_code !== $data['code']) {
-            return response()->json(['success' => false, 'message' => 'Code invalide']);
-        }
-        $user->email_verified_at = now();
-        $user->email_verification_code = null;
-        $user->email_verification_expires_at = null;
-        $user->save();
+
+        $user->forceFill([
+            'email_verified_at' => now(),
+            'email_verification_code' => null,
+            'email_verification_expires_at' => null,
+            'email_verification_attempts' => 0,
+        ])->save();
+
         return response()->json(['success' => true, 'message' => 'Email vérifié']);
     }
 }
