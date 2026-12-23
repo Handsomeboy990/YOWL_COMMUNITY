@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
+use App\Mail\EmailVerificationCode;
+use App\Models\Block;
+use App\Models\Comment;
+use App\Models\Follow;
+use App\Models\User;
+use App\Support\Media;
+use App\Support\Settings;
+use Exception;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use App\Support\Media;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules;
-use App\Mail\EmailVerificationCode;
-use App\Models\Comment;
-use App\Models\User;
-use App\Support\Settings;
-use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
-use Exception;
 use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
@@ -50,9 +51,9 @@ class UserController extends Controller
 
         try {
             $validated = $request->validate([
-                'username' => ['string', 'max:255', 'min:3', 'unique:users,username,' . $user->id],
+                'username' => ['string', 'max:255', 'min:3', 'unique:users,username,'.$user->id],
                 'fullname' => ['string', 'max:255', 'min:5'],
-                'email' => ['string', 'lowercase', 'email', 'max:255', 'unique:users,email,' . $user->id],
+                'email' => ['string', 'lowercase', 'email', 'max:255', 'unique:users,email,'.$user->id],
                 'picture' => ['nullable', 'file', 'image', 'max:2048'],
             ]);
 
@@ -75,12 +76,8 @@ class UserController extends Controller
                 // email_verified_at n'est pas assignable en masse : passer par
                 // update() l'aurait ignore en silence, et la nouvelle adresse
                 // serait restee marquee comme verifiee.
-                $code = (string) random_int(100000, 999999);
-                $user->forceFill([
-                    'email_verified_at' => null,
-                    'email_verification_code' => $code,
-                    'email_verification_expires_at' => now()->addMinutes(15),
-                ])->save();
+                $user->forceFill(['email_verified_at' => null])->save();
+                $code = $user->issueVerificationCode();
 
                 Mail::to($user->email)->send(new EmailVerificationCode($code));
             }
@@ -188,6 +185,7 @@ class UserController extends Controller
             'email_verified_at' => null,
             'email_verification_code' => null,
             'email_verification_expires_at' => null,
+            'email_verification_attempts' => 0,
             'remember_token' => null,
             'is_active' => false,
             'anonymized_at' => now(),
@@ -246,12 +244,12 @@ class UserController extends Controller
                     'following' => $user->followedUsers()->count(),
                 ],
                 'following' => $viewer
-                    ? \App\Models\Follow::where('user_id', $viewer->id)
+                    ? Follow::where('user_id', $viewer->id)
                         ->where('followable_type', User::class)
                         ->where('followable_id', $user->id)->exists()
                     : false,
                 'blocked' => $viewer
-                    ? \App\Models\Block::where('user_id', $viewer->id)
+                    ? Block::where('user_id', $viewer->id)
                         ->where('blocked_id', $user->id)->exists()
                     : false,
                 'is_me' => $viewer?->id === $user->id,
@@ -394,7 +392,7 @@ class UserController extends Controller
         // Reviews
         foreach ($user->reviews()->latest()->limit(10)->get() as $review) {
             $activities[] = [
-                'text' => "Vous avez publié une review : " . (mb_strimwidth($review->content, 0, 40, '...')),
+                'text' => 'Vous avez publié une review : '.(mb_strimwidth($review->content, 0, 40, '...')),
                 'type' => 'review',
                 'created_at' => $review->created_at,
             ];
@@ -402,7 +400,7 @@ class UserController extends Controller
         // Comments
         foreach ($user->comments()->latest()->limit(10)->get() as $comment) {
             $activities[] = [
-                'text' => "Vous avez commenté : " . (mb_strimwidth($comment->content, 0, 40, '...')),
+                'text' => 'Vous avez commenté : '.(mb_strimwidth($comment->content, 0, 40, '...')),
                 'type' => 'commentaire',
                 'created_at' => $comment->created_at,
             ];
@@ -412,15 +410,16 @@ class UserController extends Controller
             $review = $reaction->review;
             $type = $reaction->reaction === 'like' ? 'aimé' : 'pas aimé';
             $activities[] = [
-                'text' => "Vous avez $type une review : " . (mb_strimwidth($review ? $review->content : '', 0, 40, '...')),
+                'text' => "Vous avez $type une review : ".(mb_strimwidth($review ? $review->content : '', 0, 40, '...')),
                 'type' => 'réaction',
                 'created_at' => $reaction->created_at,
             ];
         }
         // Tri par date décroissante
-        usort($activities, function($a, $b) {
+        usort($activities, function ($a, $b) {
             return strtotime($b['created_at']) - strtotime($a['created_at']);
         });
+
         return response()->json($activities);
     }
 }

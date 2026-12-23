@@ -2,17 +2,19 @@
 
 namespace App\Models;
 
+use App\Support\Settings;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
     use HasRoles;
@@ -29,8 +31,6 @@ class User extends Authenticatable
         'password',
         'picture',
         'birthdate',
-        'email_verification_code',
-        'email_verification_expires_at',
     ];
 
     /**
@@ -43,6 +43,7 @@ class User extends Authenticatable
         'remember_token',
         'email_verification_code',
         'email_verification_expires_at',
+        'email_verification_attempts',
     ];
 
     /**
@@ -57,6 +58,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'birthdate' => 'date',
             'email_verification_expires_at' => 'datetime',
+            'email_verification_attempts' => 'integer',
             'is_active' => 'boolean',
             'digest_optin' => 'boolean',
             'email_optout' => 'boolean',
@@ -139,6 +141,7 @@ class User extends Authenticatable
         $reviews = $this->reviews()->get();
         $comments = $this->comments()->get();
         $reactions = $this->reviewReactions()->get();
+
         return $reviews
             ->concat($comments)
             ->concat($reactions)
@@ -159,7 +162,7 @@ class User extends Authenticatable
      */
     public function etatDeVerification(): array
     {
-        $seuil = (int) (\App\Support\Settings::get('registration.verification_grace') ?? 0);
+        $seuil = (int) (Settings::get('registration.verification_grace') ?? 0);
         $verifie = $this->email_verified_at !== null;
 
         return [
@@ -167,5 +170,76 @@ class User extends Authenticatable
             'restant' => $verifie ? 0 : max(0, $seuil - (int) $this->login_count),
             'seuil' => $seuil,
         ];
+    }
+
+    /**
+     * Wrong guesses allowed on one code before it is thrown away.
+     */
+    public const VERIFICATION_MAX_ATTEMPTS = 5;
+
+    /**
+     * Issue a new six digit code, keep only its hash, and return the code so
+     * the caller can send it. The counter of wrong guesses starts again.
+     */
+    public function issueVerificationCode(): string
+    {
+        $code = (string) random_int(100000, 999999);
+
+        $this->forceFill([
+            'email_verification_code' => Hash::make($code),
+            'email_verification_expires_at' => now()->addMinutes(15),
+            'email_verification_attempts' => 0,
+        ])->save();
+
+        return $code;
+    }
+
+    /**
+     * Check a code against the stored hash.
+     *
+     * Every wrong guess is counted on the account, not on the address it came
+     * from, so changing IP buys nothing. At the limit the code is dropped and
+     * a new one has to be requested.
+     *
+     * @return 'valid'|'invalid'|'expired'|'exhausted'|'none'
+     */
+    public function checkVerificationCode(string $code): string
+    {
+        if (! $this->email_verification_code || ! $this->email_verification_expires_at) {
+            return 'none';
+        }
+
+        if ($this->email_verification_expires_at->isPast()) {
+            return 'expired';
+        }
+
+        if ($this->email_verification_attempts >= self::VERIFICATION_MAX_ATTEMPTS) {
+            return 'exhausted';
+        }
+
+        try {
+            $matches = Hash::check($code, $this->email_verification_code);
+        } catch (\RuntimeException) {
+            // A code stored in clear before the hashing was introduced.
+            $matches = false;
+        }
+
+        if ($matches) {
+            return 'valid';
+        }
+
+        $attempts = $this->email_verification_attempts + 1;
+        $this->forceFill(['email_verification_attempts' => $attempts])->save();
+
+        if ($attempts >= self::VERIFICATION_MAX_ATTEMPTS) {
+            $this->forceFill([
+                'email_verification_code' => null,
+                'email_verification_expires_at' => null,
+            ])->save();
+
+            return 'exhausted';
+        }
+
+        return 'invalid';
     }
 }

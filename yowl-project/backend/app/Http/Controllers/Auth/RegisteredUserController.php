@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Mail\EmailVerificationCode;
 use App\Models\User;
+use App\Support\MailDelivery;
 use App\Support\Settings;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ class RegisteredUserController extends Controller
     /**
      * Handle an incoming registration request.
      *
-     * @throws \Illuminate\Validation\ValidationException
+     * @throws ValidationException
      */
     public function store(Request $request)
     {
@@ -56,16 +58,13 @@ class RegisteredUserController extends Controller
         $user->assignRole('client');
 
         // Génération OTP (6 chiffres)
-        $code = (string) random_int(100000, 999999);
-        $user->email_verification_code = $code;
-        $user->email_verification_expires_at = now()->addMinutes(15);
-        $user->save();
+        $code = $user->issueVerificationCode();
 
         // Envoi de l'email de vérification. Le compte est déjà enregistré :
         // un relais SMTP injoignable ne doit pas faire perdre l'inscription,
         // seulement le code, qui se redemande.
-        $remis = \App\Support\MailDelivery::attempt(
-            fn () => Mail::to($user->email)->send(new \App\Mail\EmailVerificationCode($code)),
+        $remis = MailDelivery::attempt(
+            fn () => Mail::to($user->email)->send(new EmailVerificationCode($code)),
             ['action' => 'verification a l inscription', 'user' => $user->id],
         );
 
@@ -83,7 +82,7 @@ class RegisteredUserController extends Controller
         return response()->json([
             'success' => true,
             'delivered' => true,
-            'message' => 'Code de vérification envoyé à votre email.'
+            'message' => 'Code de vérification envoyé à votre email.',
         ]);
     }
 
