@@ -83,6 +83,27 @@ class SiteIdentityTest extends TestCase
         $this->getJson('/api/site')->assertJsonPath('data.identity.logo', $chemin);
     }
 
+    public function test_an_svg_logo_is_refused(): void
+    {
+        Storage::fake(config('filesystems.media'));
+
+        // Un SVG peut porter du script : servi depuis le stockage des médias,
+        // il s'exécuterait chez chaque visiteur qui ouvre l'image.
+        $svg = UploadedFile::fake()->createWithContent(
+            'logo.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+        );
+
+        $this->actingAs($this->admin(), 'sanctum')
+            ->postJson('/api/admin/settings/image', [
+                'key' => 'identity.logo',
+                'image' => $svg,
+            ])
+            ->assertStatus(422);
+
+        $this->assertEmpty(Storage::disk(config('filesystems.media'))->allFiles());
+    }
+
     public function test_an_image_is_refused_for_a_setting_that_is_not_one(): void
     {
         Storage::fake(config('filesystems.media'));
