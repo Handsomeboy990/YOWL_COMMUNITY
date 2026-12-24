@@ -115,6 +115,31 @@ class PurgeDemoDataTest extends TestCase
         $this->assertTrue($this->vrai->fresh()->hasRole('client'));
     }
 
+    public function test_the_query_count_does_not_grow_with_demo_reactions(): void
+    {
+        // Des avis de la démo, réagis par un compte de la démo traité dans un
+        // autre lot : ils partent avec leurs auteurs, il n'y a rien à
+        // recompter. Les 210 comptes forcent deux lots de 200.
+        $lignes = [];
+        for ($i = 0; $i < 210; $i++) {
+            $lignes[] = ['username' => 'demo'.$i, 'fullname' => 'Demo', 'email' => 'demo'.$i.'@yowl.test', 'password' => 'x', 'birthdate' => '2000-01-01'];
+        }
+        DB::table('users')->insert($lignes);
+        foreach (User::where('email', 'like', 'demo%@yowl.test')->orderByDesc('id')->limit(5)->get() as $auteur) {
+            foreach (Review::factory()->count(10)->create(['user_id' => $auteur->id]) as $avis) {
+                DB::table('review_reactions')->insert(['review_id' => $avis->id, 'user_id' => $this->demo->id, 'reaction' => 'like']);
+            }
+        }
+
+        DB::enableQueryLog();
+        DemoData::purge();
+        $requetes = count(DB::getQueryLog());
+
+        $this->assertSame(0, DemoData::count()['comptes']);
+        $this->assertLessThan(40, $requetes, $requetes.' requêtes pour une purge de 211 comptes');
+        $this->assertDatabaseHas('reviews', ['id' => $this->avisReel->id, 'nb_like' => 0]);
+    }
+
     public function test_media_option_removes_the_seed_folder_once_nothing_cites_it(): void
     {
         Storage::fake(config('filesystems.media'));
