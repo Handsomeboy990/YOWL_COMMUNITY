@@ -137,11 +137,21 @@ class DemoData
             ->pluck('id')->all();
 
         // Contenus réels dont les compteurs portent des voix de la démo.
-        $avisTouches = DB::table('review_reactions')->whereIn('user_id', $ids)->pluck('review_id')
-            ->merge(DB::table('helpful_votes')->whereIn('user_id', $ids)->pluck('review_id'))
-            ->unique()->diff($avis)->values()->all();
-        $commentairesTouches = DB::table('comment_reactions')->whereIn('user_id', $ids)
-            ->pluck('comment_id')->unique()->diff($commentaires)->values()->all();
+        // Les avis et commentaires de la démo elle-même en sont exclus : ils
+        // partent de toute façon, et les recompter coûtait des milliers
+        // d'allers-retours avec la base.
+        $avisDemo = Review::whereIn('user_id', self::users()->select('id'))->select('id');
+        $avisTouches = DB::table('reviews')
+            ->whereNotIn('user_id', self::users()->select('id'))
+            ->where(fn ($q) => $q
+                ->whereIn('id', DB::table('review_reactions')->select('review_id')->whereIn('user_id', $ids))
+                ->orWhereIn('id', DB::table('helpful_votes')->select('review_id')->whereIn('user_id', $ids)))
+            ->pluck('id')->all();
+        $commentairesTouches = DB::table('comments')
+            ->whereNotIn('user_id', self::users()->select('id'))
+            ->whereNotIn('review_id', $avisDemo)
+            ->whereIn('id', DB::table('comment_reactions')->select('comment_id')->whereIn('user_id', $ids))
+            ->pluck('id')->all();
 
         foreach (['reports' => 'reportable', 'appeals' => 'appealable'] as $table => $cible) {
             DB::table($table)->where(function ($q) use ($cible, $user, $review, $comment, $ids, $avis, $commentaires) {
@@ -166,29 +176,31 @@ class DemoData
     /**
      * Recalcule les compteurs des contenus réels qui ont perdu des voix.
      *
+     * Une requête par table, quel que soit le nombre de contenus : la
+     * commande tourne souvent loin de la base, et chaque aller-retour compte.
+     *
      * @param  array<int, int>  $avis
      * @param  array<int, int>  $commentaires
      */
     private static function recount(array $avis, array $commentaires): void
     {
-        foreach ($avis as $id) {
-            $reactions = DB::table('review_reactions')->where('review_id', $id);
-            $votes = DB::table('helpful_votes')->where('review_id', $id);
+        $compte = fn (string $table, string $cle, string $parent, string $condition) => DB::raw(
+            '(select count(*) from '.$table.' where '.$table.'.'.$cle.' = '.$parent.'.id and '.$condition.')'
+        );
 
-            DB::table('reviews')->where('id', $id)->update([
-                'nb_like' => (clone $reactions)->where('reaction', 'like')->count(),
-                'nb_dislike' => (clone $reactions)->where('reaction', 'dislike')->count(),
-                'nb_helpful' => (clone $votes)->where('helpful', true)->count(),
-                'nb_unhelpful' => (clone $votes)->where('helpful', false)->count(),
+        foreach (array_chunk($avis, 1000) as $lot) {
+            DB::table('reviews')->whereIn('id', $lot)->update([
+                'nb_like' => $compte('review_reactions', 'review_id', 'reviews', "reaction = 'like'"),
+                'nb_dislike' => $compte('review_reactions', 'review_id', 'reviews', "reaction = 'dislike'"),
+                'nb_helpful' => $compte('helpful_votes', 'review_id', 'reviews', 'helpful = true'),
+                'nb_unhelpful' => $compte('helpful_votes', 'review_id', 'reviews', 'helpful = false'),
             ]);
         }
 
-        foreach ($commentaires as $id) {
-            $reactions = DB::table('comment_reactions')->where('comment_id', $id);
-
-            DB::table('comments')->where('id', $id)->update([
-                'nb_like' => (clone $reactions)->where('reaction', 'like')->count(),
-                'nb_dislike' => (clone $reactions)->where('reaction', 'dislike')->count(),
+        foreach (array_chunk($commentaires, 1000) as $lot) {
+            DB::table('comments')->whereIn('id', $lot)->update([
+                'nb_like' => $compte('comment_reactions', 'comment_id', 'comments', "reaction = 'like'"),
+                'nb_dislike' => $compte('comment_reactions', 'comment_id', 'comments', "reaction = 'dislike'"),
             ]);
         }
     }

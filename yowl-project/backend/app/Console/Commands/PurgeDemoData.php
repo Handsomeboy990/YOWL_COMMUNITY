@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Support\DemoData;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class PurgeDemoData extends Command
 {
@@ -22,6 +23,8 @@ class PurgeDemoData extends Command
      */
     public function handle(): int
     {
+        $this->eviterLePooler();
+
         $avant = DemoData::count();
         $this->table(['Élément', 'Nombre'], collect($avant)->map(fn ($n, $k) => [$k, $n])->values()->all());
 
@@ -50,5 +53,29 @@ class PurgeDemoData extends Command
         $this->call('yowl:refresh-scores');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Passe par l'hôte direct de Neon plutôt que par son pooler.
+     *
+     * Dans une transaction, PDO et le pooler se contredisent sur les requêtes
+     * préparées : la première suppression échoue, et PostgreSQL refuse tout
+     * le reste avec « current transaction is aborted ». Les migrations
+     * évitent déjà le pooler pour la même raison.
+     */
+    private function eviterLePooler(): void
+    {
+        $connexion = config('database.default');
+
+        if (config('database.connections.'.$connexion.'.driver') !== 'pgsql') {
+            return;
+        }
+
+        if (! str_contains((string) config('database.connections.'.$connexion.'.host'), '-pooler.')) {
+            return;
+        }
+
+        DB::setDefaultConnection('pgsql_unpooled');
+        $this->line('Connexion directe à la base, sans le pooler.');
     }
 }
