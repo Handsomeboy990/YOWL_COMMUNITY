@@ -240,7 +240,7 @@ const SEO_PAR_ROUTE = {
     landing: {
         titre: 'La communauté qui donne son avis sur le web',
         description:
-            "YOWL réunit les 13-35 ans autour des contenus découverts sur internet : "
+            "YOWL réunit une communauté autour des contenus découverts sur internet : "
             + 'articles, vidéos, jeux, musique. On partage un lien, on dit ce qu\'on en pense.',
     },
     home: {

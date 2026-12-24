@@ -23,8 +23,9 @@ const VISITEUR = 'yowl_visiteur';
 const SESSION = 'yowl.session';
 
 /**
- * Treize mois, la durée maximale que la CNIL admet pour un consentement de
- * mesure d'audience. Au-delà, l'accord est redemandé.
+ * Treize mois, la durée retenue pour un consentement de mesure d'audience,
+ * alignée sur la conservation des visites (réglage retention.visits_days).
+ * Au-delà, l'accord est redemandé.
  */
 const DUREE_JOURS = 395;
 

@@ -57,7 +57,7 @@
             class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-white/90 text-sm font-medium backdrop-blur-sm animate-fade-in-up"
           >
             <span class="w-2 h-2 rounded-full bg-orange-brand animate-ping-slow"></span>
-            La communauté des 13-35 ans
+            La communauté qui donne son avis
           </span>
 
           <h1
@@ -343,7 +343,7 @@
             <span class="font-poppins font-extrabold text-xl">YOWL</span>
           </div>
           <p class="text-white/75 max-w-md leading-relaxed">
-            La plateforme communautaire où les 13-35 ans partagent, commentent et réagissent
+            La plateforme communautaire où chacun partage, commentent et réagissent
             sur les contenus du web. Ton avis compte.
           </p>
         </div>
@@ -431,7 +431,7 @@ const features = [
     icon: 'shield-heart',
     bg: 'bg-gradient-to-br from-[#E64980] to-[#f783ac]',
     title: 'Espace bienveillant',
-    text: 'Une charte claire et une modération active pour des échanges respectueux entre 13 et 35 ans.',
+    text: 'Une charte claire et une modération active pour des échanges respectueux entre membres.',
   },
 ];
 

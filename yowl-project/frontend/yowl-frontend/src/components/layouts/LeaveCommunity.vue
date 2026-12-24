@@ -19,10 +19,7 @@
         <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/70 p-4 text-sm text-gray-700 space-y-1.5">
           <p class="font-medium text-blue-night">Ce qui va se passer</p>
           <p>Votre adresse email, votre pseudo, votre nom, votre photo et votre date de naissance sont effacés.</p>
-          <p>
-            Vos avis et commentaires restent en ligne, rattachés à un compte anonyme : les retirer trouerait
-            les discussions des autres membres.
-          </p>
+          <p>Vos avis, vos commentaires et leurs images sont supprimés avec le compte.</p>
           <p>Vous ne pourrez pas récupérer ce compte, ni le pseudo qui lui était associé.</p>
         </div>
 
