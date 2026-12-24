@@ -5,10 +5,18 @@
          les navigations, la connexion temps reel et les signaux de presence
          etaient detruits puis reconstruits, et leurs appels refaits. D'un
          onglet a l'autre, cela se lisait comme un rechargement de page. -->
-    <AppShell>
-      <router-view v-slot="{ Component, route }">
+    <!-- L'accueil, les pages de connexion et quelques pages autonomes portent
+         leur propre en-tete : la coquille les recouvrait, et les deux
+         navigations se superposaient. Elles la quittent par meta.bare. -->
+    <router-view v-if="route.meta.bare" v-slot="{ Component, route: vue }">
+      <Transition name="page" mode="out-in">
+        <component :is="Component" :key="vue.path" />
+      </Transition>
+    </router-view>
+    <AppShell v-else>
+      <router-view v-slot="{ Component, route: vue }">
         <Transition name="page" mode="out-in">
-          <component :is="Component" :key="route.path" />
+          <component :is="Component" :key="vue.path" />
         </Transition>
       </router-view>
     </AppShell>
@@ -33,6 +41,7 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router';
 import { Toaster } from 'vue-sonner';
 // vue-sonner v2 ne charge pas sa feuille de style toute seule : sans cet
 // import les toasts s'empilent sans mise en forme, en haut de la page.
@@ -40,6 +49,8 @@ import 'vue-sonner/style.css';
 import AppShell from '@/components/layouts/AppShell.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import ConsentBanner from '@/components/ui/ConsentBanner.vue';
+
+const route = useRoute();
 </script>
 
 <style>
