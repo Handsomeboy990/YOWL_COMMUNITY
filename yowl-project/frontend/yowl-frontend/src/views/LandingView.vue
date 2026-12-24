@@ -19,7 +19,7 @@
           <a href="#fonctionnalites" class="hover:text-orange-text transition-colors">Fonctionnalités</a>
           <a href="#comment-ca-marche" class="hover:text-orange-text transition-colors">Comment ça marche</a>
           <a href="#partage" class="hover:text-orange-text transition-colors">Partage rapide</a>
-          <a href="#communaute" class="hover:text-orange-text transition-colors">Communauté</a>
+          <a v-if="showFigures" href="#communaute" class="hover:text-orange-text transition-colors">Communauté</a>
         </div>
 
         <div class="flex items-center gap-3">
@@ -50,7 +50,7 @@
         <div class="absolute inset-0 hero-grid opacity-[0.07]"></div>
       </div>
 
-      <div class="relative w-full px-6 md:px-12 pt-32 pb-40 grid lg:grid-cols-2 gap-16 items-center">
+      <div class="relative w-full px-6 md:px-12 pt-32 pb-40 grid gap-16 items-center" :class="{ 'lg:grid-cols-2': heroCards.length }">
         <!-- Texte -->
         <div class="max-w-2xl">
           <span
@@ -87,7 +87,7 @@
             </BaseButton>
           </div>
 
-          <div class="mt-12 flex items-center gap-4 text-white/75 text-sm animate-fade-in-up animation-delay-400">
+          <div v-if="showFigures" class="mt-12 flex items-center gap-4 text-white/75 text-sm animate-fade-in-up animation-delay-400">
             <div class="flex -space-x-3" aria-hidden="true">
               <span v-for="(color, i) in avatarColors" :key="i"
                 class="w-10 h-10 rounded-full border-2 border-blue-night grid place-items-center font-poppins font-bold text-white text-xs"
@@ -100,12 +100,12 @@
           </div>
         </div>
 
-        <!-- Mockup animé du fil -->
-        <div class="relative hidden lg:block" aria-hidden="true">
+        <!-- Derniers avis réellement publiés -->
+        <div v-if="heroCards.length" class="relative hidden lg:block" aria-hidden="true">
           <div class="mockup-stack relative h-[540px]">
             <article
-              v-for="(card, i) in mockCards"
-              :key="i"
+              v-for="card in heroCards"
+              :key="card.id"
               class="mock-card absolute w-[420px] max-w-full bg-white rounded-2xl shadow-2xl shadow-black/30 p-6"
               :style="card.style"
             >
@@ -119,7 +119,7 @@
                   <p class="font-semibold text-blue-night">{{ card.author }}</p>
                   <p class="text-xs text-gray-500">{{ card.time }}</p>
                 </div>
-                <span class="ml-auto text-xs font-semibold px-3 py-1 rounded-full" :style="{ backgroundColor: card.color + '18', color: card.color }">
+                <span v-if="card.tag" class="ml-auto text-xs font-semibold px-3 py-1 rounded-full" :style="{ backgroundColor: card.color + '18', color: card.color }">
                   #{{ card.tag }}
                 </span>
               </div>
@@ -163,7 +163,7 @@
     </section>
 
     <!-- ====== STATS LIVE ====== -->
-    <section id="communaute" ref="statsSection" class="w-full px-6 md:px-12 py-20">
+    <section v-if="showFigures" id="communaute" ref="statsSection" class="w-full px-6 md:px-12 py-20">
       <div class="relative rounded-3xl bg-blue-night overflow-hidden px-8 md:px-16 py-14">
         <div class="blob blob-stats" aria-hidden="true"></div>
         <div class="relative grid grid-cols-2 lg:grid-cols-4 gap-10 text-center">
@@ -311,41 +311,6 @@
       </div>
     </section>
 
-    <!-- ====== TEMOIGNAGES ====== -->
-    <section class="w-full px-6 md:px-12 py-24 bg-blue-night relative overflow-hidden">
-      <div class="blob blob-testimonials" aria-hidden="true"></div>
-      <div class="relative text-center max-w-3xl mx-auto reveal">
-        <span class="text-orange-text font-poppins font-semibold uppercase tracking-widest text-sm">Ils en parlent</span>
-        <h2 class="mt-3 font-poppins font-extrabold text-white" style="font-size: clamp(1.8rem, 4vw, 3rem)">
-          La communauté a la parole
-        </h2>
-      </div>
-
-      <div class="relative mt-16 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-        <blockquote
-          v-for="quote in testimonials"
-          :key="quote.author"
-          class="reveal bg-white/5 border border-white/10 backdrop-blur-sm rounded-2xl p-8 hover:bg-white/10 transition-colors duration-500"
-        >
-          <div class="flex gap-1 text-orange-text mb-5" aria-hidden="true">
-            <Icon name="star" :size="16" class="text-sm" v-for="s in 5" :key="s" />
-          </div>
-          <p class="text-white/80 leading-relaxed italic">« {{ quote.text }} »</p>
-          <footer class="mt-6 flex items-center gap-3">
-            <span
-              class="w-11 h-11 rounded-full grid place-items-center font-poppins font-bold text-white"
-              :style="{ backgroundColor: quote.color }"
-              >{{ quote.initials }}</span
-            >
-            <div>
-              <p class="text-white font-semibold text-sm">{{ quote.author }}</p>
-              <p class="text-white/70 text-xs">{{ quote.role }}</p>
-            </div>
-          </footer>
-        </blockquote>
-      </div>
-    </section>
-
     <!-- ====== CTA FINAL ====== -->
     <section class="w-full px-6 md:px-12 py-24">
       <div
@@ -407,9 +372,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import { useReviewStore } from '@/stores/review';
+import api from '@/services/apiService';
+import { showCommunityFigures, toHeroCards } from '@/utils/landingProof';
 
 import Icon from '@/components/ui/Icon.vue';
 const reviewStore = useReviewStore();
@@ -417,6 +384,9 @@ const reviewStore = useReviewStore();
 const scrolled = ref(false);
 const statsSection = ref(null);
 const counters = ref({ nbUsers: 0, nbReviews: 0, nbComments: 0, nbMeanReviewsPerDay: 0 });
+const realUsers = ref(0);
+const heroCards = ref([]);
+const showFigures = computed(() => showCommunityFigures(realUsers.value));
 let observers = [];
 
 const avatarColors = ['#cc4a15', '#1E2A38', '#6D45E8', '#0F766E'];
@@ -424,39 +394,6 @@ const avatarColors = ['#cc4a15', '#1E2A38', '#6D45E8', '#0F766E'];
 const marqueeTags = [
   'gaming', 'musique', 'cinéma', 'tech', 'mode', 'voyage', 'cuisine', 'sport',
   'photo', 'design', 'humour', 'actu', 'streaming', 'lecture', 'fitness', 'art',
-];
-
-const mockCards = [
-  {
-    author: 'Amina K.',
-    initials: 'AK',
-    color: '#7C5CFC',
-    time: 'il y a 2 min',
-    tag: 'tech',
-    content: "Ce comparatif d'écouteurs est hyper complet, je viens enfin de me décider. Merci pour la découverte !",
-    likes: 128, comments: 24, views: '1,2 k',
-    style: { top: '0px', left: '0px', animationDelay: '0s', zIndex: 3 },
-  },
-  {
-    author: 'Noah T.',
-    initials: 'NT',
-    color: '#12B886',
-    time: 'il y a 18 min',
-    tag: 'cinéma',
-    content: 'La bande-annonce est incroyable mais le film ne tient pas ses promesses... Vous en pensez quoi ?',
-    likes: 87, comments: 41, views: '956',
-    style: { top: '185px', left: '60px', animationDelay: '1.2s', zIndex: 2 },
-  },
-  {
-    author: 'Lisa M.',
-    initials: 'LM',
-    color: '#cc4a15',
-    time: "il y a 1 h",
-    tag: 'cuisine',
-    content: 'Testé ce week-end : la meilleure recette de cookies que j\'ai trouvée sur le web. La communauté valide ?',
-    likes: 203, comments: 58, views: '2,4 k',
-    style: { top: '370px', left: '10px', animationDelay: '2.4s', zIndex: 1 },
-  },
 ];
 
 const features = [
@@ -516,30 +453,6 @@ const steps = [
   },
 ];
 
-const testimonials = [
-  {
-    text: "Enfin un endroit où je peux donner mon avis sur ce que je regarde sans me faire juger. L'ambiance est vraiment cool.",
-    author: 'Sarah, 19 ans',
-    role: 'Membre depuis 6 mois',
-    initials: 'SA',
-    color: '#7C5CFC',
-  },
-  {
-    text: "J'ai découvert plein de pépites grâce aux reviews de la communauté. C'est devenu mon réflexe avant d'acheter quoi que ce soit.",
-    author: 'Mehdi, 24 ans',
-    role: 'Top contributeur',
-    initials: 'ME',
-    color: '#12B886',
-  },
-  {
-    text: 'Le système de tags et de filtres est super pratique. Je retrouve en deux secondes les sujets qui me passionnent.',
-    author: 'Chloé, 27 ans',
-    role: 'Membre active',
-    initials: 'CH',
-    color: '#cc4a15',
-  },
-];
-
 // Bookmarklet : ouvre le composeur /share avec l'URL et le titre de la page courante
 const bookmarkletHref = computed(() => {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -555,7 +468,7 @@ const displayed = computed(() => ({
 }));
 
 const stats = computed(() => [
-  { label: 'Membres actifs', value: displayed.value.nbUsers, suffix: '+' },
+  { label: 'Membres', value: displayed.value.nbUsers, suffix: '' },
   { label: 'Avis publiés', value: displayed.value.nbReviews, suffix: '' },
   { label: 'Commentaires échangés', value: displayed.value.nbComments, suffix: '' },
   { label: 'Avis par jour', value: displayed.value.nbMeanReviewsPerDay, suffix: '' },
@@ -607,9 +520,14 @@ onMounted(async () => {
   document.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
   observers.push(revealObserver);
 
-  // KPI live
-  await reviewStore.getKPI();
+  // KPI live, et les derniers avis réellement publiés pour la colonne du hero
+  const [, derniers] = await Promise.all([
+    reviewStore.getKPI(),
+    api.get('/reviews', { params: { sort: 'newest' } }).catch(() => null),
+  ]);
+  heroCards.value = toHeroCards(derniers?.data?.data?.data ?? []);
   const kpi = reviewStore.kpi || {};
+  realUsers.value = kpi.nbUsers || 0;
   const target = {
     nbUsers: kpi.nbUsers || 0,
     nbReviews: kpi.nbReviews || 0,
@@ -618,6 +536,10 @@ onMounted(async () => {
   };
   // Afficher immédiatement les vraies valeurs (le hero les utilise sans scroll)
   counters.value = { ...target };
+
+  // La section des chiffres n'existe qu'une fois les KPI connus.
+  await nextTick();
+  statsSection.value?.querySelectorAll('.reveal').forEach((el) => revealObserver.observe(el));
 
   const statsObserver = new IntersectionObserver(
     (entries) => {
@@ -734,13 +656,6 @@ onBeforeUnmount(() => {
   top: -180px;
   right: -120px;
   background: rgba(255, 107, 53, 0.25);
-}
-.blob-testimonials {
-  width: 500px;
-  height: 500px;
-  bottom: -220px;
-  left: -160px;
-  background: rgba(255, 107, 53, 0.15);
 }
 
 @keyframes blobFloat {

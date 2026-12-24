@@ -13,6 +13,7 @@ use App\Models\ReviewReaction;
 use App\Models\Suggestion;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\DemoData;
 use App\Support\FeedScore;
 use App\Support\LinkNormaliser;
 use App\Support\SeedImage;
@@ -20,12 +21,19 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 class MassCommunitySeeder extends Seeder
 {
-    /** Mot de passe commun à tous les comptes de démonstration. */
-    private const MOT_DE_PASSE = 'Password@990';
+    /**
+     * Mot de passe commun aux comptes de cette exécution.
+     *
+     * Il était écrit dans ce fichier, donc public : n'importe qui pouvait
+     * ouvrir les quinze cents comptes. Il vient désormais de
+     * SEED_MEMBER_PASSWORD, ou il est tiré au hasard et affiché une fois.
+     */
+    private string $motDePasse;
 
     /**
      * Domaine des adresses posees par ce seed.
@@ -34,7 +42,7 @@ class MassCommunitySeeder extends Seeder
      * d'effacer autre chose que ce qui a ete pose : reconnaitre qu'un jeu de
      * donnees est deja en base, et le retirer.
      */
-    private const DOMAINE_SEED = 'yowl.test';
+    private const DOMAINE_SEED = DemoData::DOMAIN;
 
     /** Nombre de membres à créer. */
     private const MEMBRES = 1500;
@@ -67,6 +75,14 @@ class MassCommunitySeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException(
+                'MassCommunitySeeder refuse de tourner en production. '
+                .'Les données de démonstration se retirent avec php artisan yowl:purge-demo.'
+            );
+        }
+
+        $this->motDePasse = env('SEED_MEMBER_PASSWORD') ?: Str::password(20);
         $this->catalogue = require __DIR__.'/data/domaines.php';
 
         $this->command?->warn('Ce seed écrit beaucoup de données. Comptez plusieurs minutes.');
@@ -221,27 +237,16 @@ class MassCommunitySeeder extends Seeder
     /**
      * Retire le jeu de données précédent, et lui seul.
      *
-     * Les avis, commentaires, réactions, abonnements, enregistrements et
-     * signalements partent en cascade avec leur auteur. Les suggestions, elles,
-     * sont rattachées par une clé nullable : sans suppression explicite elles
-     * survivraient à leur auteur, orphelines et impossibles à distinguer
-     * ensuite d'une vraie suggestion.
-     *
-     * Les tags restent : ils sont partagés avec le reste du site.
+     * Ce qu'il faut retirer, et dans quel ordre, vit dans DemoData : la
+     * commande yowl:purge-demo s'en sert aussi, et les deux ne doivent pas
+     * diverger. Les tags restent, ils sont partagés avec le reste du site.
      */
     private function purgerLeSeedPrecedent(int $total): void
     {
         $this->command?->info('Retrait du jeu de données précédent ('.$total.' comptes)...');
         $barre = $this->command?->getOutput()->createProgressBar($total);
 
-        User::where('email', 'like', '%@'.self::DOMAINE_SEED)
-            ->select('id')
-            ->chunkById(200, function ($lot) use ($barre) {
-                $ids = $lot->pluck('id');
-                DB::table('suggestions')->whereIn('user_id', $ids)->delete();
-                User::whereIn('id', $ids)->delete();
-                $barre?->advance($ids->count());
-            });
+        DemoData::purge(fn (int $n) => $barre?->advance($n));
 
         $barre?->finish();
         $this->command?->newLine(2);
@@ -344,7 +349,7 @@ class MassCommunitySeeder extends Seeder
         $barre = $this->command?->getOutput()->createProgressBar(self::MEMBRES);
 
         $cles = array_keys($this->catalogue['domaines']);
-        $hachage = Hash::make(self::MOT_DE_PASSE);
+        $hachage = Hash::make($this->motDePasse);
         $membres = [];
 
         // Les pseudos deja en base entrent dans l'ensemble : un membre reel
@@ -923,6 +928,6 @@ class MassCommunitySeeder extends Seeder
         $this->command?->line('  signalements   : '.Report::count());
         $this->command?->line('  suggestions    : '.Suggestion::count());
         $this->command?->newLine();
-        $this->command?->warn('Mot de passe commun à tous les comptes : '.self::MOT_DE_PASSE);
+        $this->command?->warn('Mot de passe commun à tous les comptes, affiché une seule fois : '.$this->motDePasse);
     }
 }
