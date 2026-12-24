@@ -21,12 +21,19 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Spatie\Permission\Models\Role;
 
 class MassCommunitySeeder extends Seeder
 {
-    /** Mot de passe commun à tous les comptes de démonstration. */
-    private const MOT_DE_PASSE = 'Password@990';
+    /**
+     * Mot de passe commun aux comptes de cette exécution.
+     *
+     * Il était écrit dans ce fichier, donc public : n'importe qui pouvait
+     * ouvrir les quinze cents comptes. Il vient désormais de
+     * SEED_MEMBER_PASSWORD, ou il est tiré au hasard et affiché une fois.
+     */
+    private string $motDePasse;
 
     /**
      * Domaine des adresses posees par ce seed.
@@ -68,6 +75,14 @@ class MassCommunitySeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException(
+                'MassCommunitySeeder refuse de tourner en production. '
+                .'Les données de démonstration se retirent avec php artisan yowl:purge-demo.'
+            );
+        }
+
+        $this->motDePasse = env('SEED_MEMBER_PASSWORD') ?: Str::password(20);
         $this->catalogue = require __DIR__.'/data/domaines.php';
 
         $this->command?->warn('Ce seed écrit beaucoup de données. Comptez plusieurs minutes.');
@@ -334,7 +349,7 @@ class MassCommunitySeeder extends Seeder
         $barre = $this->command?->getOutput()->createProgressBar(self::MEMBRES);
 
         $cles = array_keys($this->catalogue['domaines']);
-        $hachage = Hash::make(self::MOT_DE_PASSE);
+        $hachage = Hash::make($this->motDePasse);
         $membres = [];
 
         // Les pseudos deja en base entrent dans l'ensemble : un membre reel
@@ -913,6 +928,6 @@ class MassCommunitySeeder extends Seeder
         $this->command?->line('  signalements   : '.Report::count());
         $this->command?->line('  suggestions    : '.Suggestion::count());
         $this->command?->newLine();
-        $this->command?->warn('Mot de passe commun à tous les comptes : '.self::MOT_DE_PASSE);
+        $this->command?->warn('Mot de passe commun à tous les comptes, affiché une seule fois : '.$this->motDePasse);
     }
 }

@@ -142,4 +142,12 @@ class PurgeDemoDataTest extends TestCase
 
         $this->assertTrue($disque->exists('seed/illu-1.jpg'));
     }
+
+    public function test_the_mass_seeder_refuses_to_run_in_production(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->expectException(\RuntimeException::class);
+        (new MassCommunitySeeder)->run();
+    }
 }
