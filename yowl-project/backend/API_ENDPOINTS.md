@@ -34,7 +34,13 @@ All routes are prefixed with `/api`.
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/register` | guest | Register (username, fullname, email, password + confirmation, birthdate 13-35). Sends a 6-digit OTP by email |
+| POST | `/register` | guest | Register (username, fullname, email, password + confirmation, birthdate, guardian_email under 18). Sends a 6-digit OTP by email; under 18 also emails a parental consent link |
+| GET | `/accord-parental` | auth | State of the parental consent for the signed-in minor (masked guardian email, deadline) |
+| POST | `/accord-parental/renvoyer` | auth | Send the request again, optionally to another `guardian_email` (throttle 3 per 10 min) |
+| GET | `/accord-parental/{token}` | guest | What the parent sees: member, data kept, status (`pending`, `granted`, `expired`) |
+| POST | `/accord-parental/{token}/accepter` | guest | Parent accepts; IP, date and text version are kept as proof |
+| POST | `/accord-parental/{token}/refuser` | guest | Parent refuses; the account is erased |
+| POST | `/accord-parental/{token}/retirer` | guest | Parent withdraws a given consent; the account is erased |
 | POST | `/email/otp/resend` | guest, throttled | Resend the verification code |
 | POST | `/email/otp/verify` | guest, throttled | Verify the email with the 6-digit code |
 | POST | `/login` | guest | Log in, returns `{ token, user }` |
