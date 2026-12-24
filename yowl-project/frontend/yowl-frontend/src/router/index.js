@@ -45,6 +45,7 @@ const router = createRouter({
             path: '/',
             name: 'landing',
             component: LandingView,
+            meta: { bare: true },
         },
         {
             path: '/feed/:page?',
@@ -55,25 +56,25 @@ const router = createRouter({
             path: '/signup',
             name: 'signup',
             component: SignUp,
-            meta: { requiresGuest: true }
+            meta: { bare: true, requiresGuest: true }
         },
         {
             path: '/login',
             name: 'login',
             component: Login,
-            meta: { requiresGuest: true }
+            meta: { bare: true, requiresGuest: true }
         },
         {
             path: '/forgot-password',
             name: 'forgot-password',
             component: ForgotPassword,
-            meta: { requiresGuest: true }
+            meta: { bare: true, requiresGuest: true }
         },
         {
             path: '/password-reset/:token',
             name: 'password-reset',
             component: ResetPassword,
-            meta: { requiresGuest: true }
+            meta: { bare: true, requiresGuest: true }
         },
         {
             path: '/reviews/:id/:actualPage?',
@@ -84,6 +85,7 @@ const router = createRouter({
             path: '/share',
             name: 'share',
             component: ShareView,
+            meta: { bare: true },
         },
         {
             path: '/user/summary',
@@ -184,6 +186,7 @@ const router = createRouter({
             path: '/desinscription/:token',
             name: 'unsubscribe',
             component: Unsubscribe,
+            meta: { bare: true },
         },
         {
             path: '/suggestion',
@@ -200,6 +203,7 @@ const router = createRouter({
             path: '/:pathMatch(.*)*',
             name: 'not-found',
             component: NotFound,
+            meta: { bare: true },
         },
     ],
     scrollBehavior(to, from, savedPosition) {

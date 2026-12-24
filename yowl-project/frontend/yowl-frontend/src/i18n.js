@@ -6,15 +6,16 @@ const SUPPORTED = ['fr', 'en'];
 const STORAGE_KEY = 'yowl.locale';
 
 /**
- * Choisit la langue : celle que la personne a demandée, sinon celle du
- * navigateur, sinon le français.
+ * Choisit la langue : celle que la personne a demandée, sinon le français.
+ *
+ * La langue du navigateur n'est plus suivie. Une bonne part des textes est
+ * encore écrite en dur en français, si bien qu'un navigateur réglé en anglais
+ * obtenait une page mi-française, mi-anglaise, dates comprises. L'anglais
+ * reste disponible depuis le sélecteur de langue.
  */
-function resolveLocale() {
+export function resolveLocale() {
   const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored && SUPPORTED.includes(stored)) return stored;
-
-  const browser = (navigator.language || 'fr').slice(0, 2).toLowerCase();
-  return SUPPORTED.includes(browser) ? browser : 'fr';
+  return stored && SUPPORTED.includes(stored) ? stored : 'fr';
 }
 
 export const i18n = createI18n({

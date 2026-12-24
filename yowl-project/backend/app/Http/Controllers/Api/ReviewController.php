@@ -34,7 +34,7 @@ class ReviewController extends Controller
         try {
             $currentUser = auth('sanctum')->user();
 
-            $query = Review::with(['user:id,username,picture', 'tags', 'comments', 'poll.options']);
+            $query = Review::with(['user:id,username,picture', 'tags', 'comments.user:id,username,picture', 'poll.options']);
 
             // Ne montrer que les reviews publiées (sauf celles de l'utilisateur connecté)
             $query->where(function ($q) use ($currentUser) {
@@ -326,7 +326,7 @@ class ReviewController extends Controller
                 ], 404);
             }
 
-            $review->load(['user:id,username,picture', 'tags', 'comments', 'poll.options']);
+            $review->load(['user:id,username,picture', 'tags', 'comments.user:id,username,picture', 'poll.options']);
             // Incrément atomique : deux lectures simultanées ne s'écrasent pas
             $review->increment('nb_views');
 

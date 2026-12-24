@@ -7,7 +7,7 @@
                     Commenté par <span class="font-semibold">{{ comment.user?.username }}</span>
                     le {{ dateFormatted }}
                 </p>
-                <div v-if="comment.user?.id === user?.id" class="flex gap-x-2">
+                <div v-if="isOwner" class="flex gap-x-2">
                     <button
                         class="cursor-pointer text-white text-[12px] p-2 rounded-full bg-blue-night hover:-translate-y-1 duration-200"
                         aria-label="Modifier le commentaire"
@@ -117,7 +117,9 @@ const { t, locale } = useI18n();
 const dateLocale = () => (locale.value === 'en' ? 'en-GB' : 'fr-FR');
 
 const storeUser = useUserStore()
-const user = storeUser.user
+// Lu a chaque rendu : une connexion ou une deconnexion se reflete sans
+// recharger la page.
+const user = computed(() => storeUser.user)
 
 const props = defineProps({
     comment: {
@@ -135,9 +137,19 @@ const isEditing = ref(false)
 const content = ref("")
 const isReportOpen = ref(false)
 
+// Auteur du commentaire, que l'API envoie l'utilisateur ou seulement son id.
+const authorId = computed(() => props.comment.user_id ?? props.comment.user?.id ?? null);
+
+// Les boutons Modifier et Supprimer n'apparaissent que pour l'auteur.
+// Comparer deux valeurs absentes donnait vrai : un visiteur les voyait
+// sur chaque commentaire.
+const isOwner = computed(
+    () => Boolean(user.value?.id) && authorId.value !== null && authorId.value === user.value.id
+);
+
 // Un membre connecté signale le commentaire des autres, jamais le sien
 const canReport = computed(
-    () => Boolean(user?.id) && user.id !== props.comment.user?.id
+    () => Boolean(user.value?.id) && authorId.value !== null && !isOwner.value
 );
 
 // Toujours résoudre le commentaire courant dans le store (index jamais figé)

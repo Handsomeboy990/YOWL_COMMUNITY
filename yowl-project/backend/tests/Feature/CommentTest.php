@@ -66,4 +66,26 @@ class CommentTest extends TestCase
 
         $this->assertDatabaseMissing('comments', ['id' => $comment->id]);
     }
+
+    public function test_a_review_sends_each_comment_with_its_author(): void
+    {
+        $author = User::factory()->create(['username' => 'auteur_du_commentaire']);
+        $review = Review::factory()->create(['is_published' => true]);
+        Comment::factory()->create([
+            'review_id' => $review->id,
+            'user_id' => $author->id,
+            'content' => 'Un commentaire signé.',
+        ]);
+
+        // Sans l'auteur, la page affichait « Commenté par » suivi de rien,
+        // et ne pouvait pas savoir à qui montrer Modifier et Supprimer.
+        $this->getJson('/api/reviews/'.$review->id)
+            ->assertOk()
+            ->assertJsonPath('data.comments.0.user.username', 'auteur_du_commentaire')
+            ->assertJsonMissingPath('data.comments.0.user.email');
+
+        $this->getJson('/api/reviews')
+            ->assertOk()
+            ->assertJsonFragment(['username' => 'auteur_du_commentaire']);
+    }
 }

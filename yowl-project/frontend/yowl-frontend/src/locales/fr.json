@@ -16,7 +16,8 @@
     "logout": "Déconnexion",
     "signup": "Créer mon compte",
     "haveAccount": "J'ai déjà un compte",
-    "atTime": "à"
+    "atTime": "à",
+    "serverWaking": "Le serveur démarre, ça peut prendre jusqu'à une minute."
   },
   "nav": {
     "feed": "Fil",

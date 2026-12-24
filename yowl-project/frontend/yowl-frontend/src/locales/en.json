@@ -16,7 +16,8 @@
     "logout": "Sign out",
     "signup": "Create my account",
     "haveAccount": "I already have an account",
-    "atTime": "at"
+    "atTime": "at",
+    "serverWaking": "The server is starting up, this can take up to a minute."
   },
   "nav": {
     "feed": "Feed",

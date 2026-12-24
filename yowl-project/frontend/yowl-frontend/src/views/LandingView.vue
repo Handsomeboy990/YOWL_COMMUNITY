@@ -394,8 +394,8 @@
         <div>
           <h3 class="font-poppins font-bold mb-4">Légal</h3>
           <ul class="space-y-2.5 text-white/75">
-            <li><router-link to="/policy" class="hover:text-orange-text transition-colors">Charte de la communauté</router-link></li>
-            <li><router-link to="/policy" class="hover:text-orange-text transition-colors">Confidentialité</router-link></li>
+            <li><router-link to="/charte" class="hover:text-orange-text transition-colors">Charte de la communauté</router-link></li>
+            <li><router-link to="/confidentialite" class="hover:text-orange-text transition-colors">Confidentialité</router-link></li>
           </ul>
         </div>
       </div>
