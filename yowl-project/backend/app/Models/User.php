@@ -64,6 +64,8 @@ class User extends Authenticatable
             'email_optout' => 'boolean',
             'digest_sent_at' => 'datetime',
             'anonymized_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'inactivity_warned_at' => 'datetime',
         ];
     }
 
@@ -123,6 +125,39 @@ class User extends Authenticatable
     public function pushSubscriptions()
     {
         return $this->hasMany(PushSubscription::class);
+    }
+
+    public function parentalConsents()
+    {
+        return $this->hasMany(ParentalConsent::class);
+    }
+
+    /**
+     * Âge de la majorité au Bénin, et seuil de l'accord parental retenu pour
+     * YOWL : en dessous, un parent doit accepter le compte.
+     */
+    public const MAJORITY_AGE = 18;
+
+    public function isMinor(): bool
+    {
+        return $this->birthdate !== null && $this->birthdate->copy()->addYears(self::MAJORITY_AGE)->isFuture();
+    }
+
+    public function latestParentalConsent(): ?ParentalConsent
+    {
+        return $this->parentalConsents()->latest('id')->first();
+    }
+
+    /**
+     * Un mineur sans accord parental peut lire, pas publier.
+     */
+    public function awaitsParentalConsent(): bool
+    {
+        if (! $this->isMinor()) {
+            return false;
+        }
+
+        return ! $this->parentalConsents()->where('status', ParentalConsent::GRANTED)->exists();
     }
 
     /**
