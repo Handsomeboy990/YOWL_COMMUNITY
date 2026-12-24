@@ -32,7 +32,7 @@ export default defineConfig({
         // celle qui est deja sur l'ecran d'accueil.
         id: '/',
         description:
-          "La communauté où les 13-35 ans partagent leurs avis sur les contenus du web.",
+          "La communauté où chacun partage son avis sur les contenus du web.",
         lang: 'fr',
         start_url: '/feed',
         scope: '/',

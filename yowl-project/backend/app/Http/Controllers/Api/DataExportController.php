@@ -36,7 +36,16 @@ class DataExportController extends Controller
                 'photo' => $user->picture,
                 'roles' => $user->getRoleNames(),
                 'resume_hebdomadaire' => $user->digest_optin,
+                'derniere_connexion' => $user->last_login_at?->toIso8601String(),
             ],
+            // La preuve de l'accord parental d'un compte de mineur.
+            'accord_parental' => $user->parentalConsents()->orderBy('id')->get()->map(fn ($c) => [
+                'adresse_du_parent' => $c->guardian_email,
+                'etat' => $c->status,
+                'demande_le' => $c->requested_at?->toIso8601String(),
+                'decide_le' => $c->decided_at?->toIso8601String(),
+                'version_du_texte' => $c->text_version,
+            ]),
             'avis' => $user->reviews()->get()->map(fn ($review) => [
                 'identifiant' => $review->id,
                 'contenu' => $review->content,

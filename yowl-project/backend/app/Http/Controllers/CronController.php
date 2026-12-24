@@ -30,6 +30,7 @@ class CronController extends Controller
         'yowl:refresh-scores' => 3600,
         'yowl:send-digest' => 7 * 86400,
         'yowl:prune-pings' => 7 * 86400,
+        'yowl:enforce-retention' => 86400,
     ];
 
     /**

@@ -195,13 +195,13 @@
     "forgotSent": "Email sent",
     "forgotSentHint": "A reset link is on its way. Remember to check your spam folder.",
     "backToLogin": "Back to sign in",
-    "signupPitch": "Share your unfiltered views on anything on the web, with a community of 13 to 35 year olds like you.",
+    "signupPitch": "Share your unfiltered views on anything on the web, with a community like you.",
     "alreadyMember": "Already a member?",
     "charterLink": "community charter",
     "createAccount": "Create my account",
     "firstName": "First name",
     "visibleToAll": "Visible to the whole community",
-    "ageRule": "The community is open to 13 to 35 year olds",
+    "ageRule": "Under 18: a parent will have to accept your account",
     "passwordHint": "8 characters minimum",
     "resetTitle": "Reset my password",
     "resetDone": "Password reset",
@@ -212,7 +212,9 @@
     "verifyHint": "The code is valid for 15 minutes. Remember to check your spam folder.",
     "perkFree": "Free sign up in 2 minutes",
     "perkUnlimited": "Publish as many reviews as you like",
-    "perkModerated": "A moderated, welcoming community"
+    "perkModerated": "A moderated, welcoming community",
+    "guardianEmail": "A parent's email",
+    "guardianHint": "Your parent gets a link to accept your account. Until then you can read but not post."
   },
   "tag": {
     "notFound": "Topic not found",

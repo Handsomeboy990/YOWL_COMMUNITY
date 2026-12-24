@@ -34,10 +34,10 @@ class SettingsRegistryTest extends TestCase
 
     public function test_a_bound_set_to_empty_stays_empty(): void
     {
-        Settings::set('registration.age_max', null);
+        Settings::set('moderation.auto_hide_threshold', null);
 
         // Vide veut dire aucune limite, pas retour a la valeur par defaut.
-        $this->assertNull(Settings::get('registration.age_max'));
+        $this->assertNull(Settings::get('moderation.auto_hide_threshold'));
     }
 
     public function test_an_unknown_key_returns_the_fallback(): void

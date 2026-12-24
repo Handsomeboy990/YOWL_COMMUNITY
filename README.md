@@ -260,7 +260,7 @@ npm run test
 
 ### Recrutement de bêta-testeurs
 
-- Échantillon : 5-10 utilisateurs (13-35 ans)
+- Échantillon : 5-10 utilisateurs
 - Scénarios testés : inscription, commentaire, réaction, recherche
 - Méthode : observation + questionnaire
 

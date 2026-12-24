@@ -195,13 +195,13 @@
     "forgotSent": "Email envoyé",
     "forgotSentHint": "Un lien de réinitialisation vient de partir. Pense à vérifier tes indésirables.",
     "backToLogin": "Retour à la connexion",
-    "signupPitch": "Partage tes avis sans filtre sur n'importe quel contenu du web, avec une communauté de 13 à 35 ans qui te ressemble.",
+    "signupPitch": "Partage tes avis sans filtre sur n'importe quel contenu du web, avec une communauté qui te ressemble.",
     "alreadyMember": "Déjà membre ?",
     "charterLink": "charte de la communauté",
     "createAccount": "Créer mon compte",
     "firstName": "Prénom",
     "visibleToAll": "Visible par toute la communauté",
-    "ageRule": "La communauté est réservée aux 13-35 ans",
+    "ageRule": "Moins de 18 ans : un parent devra accepter ton compte",
     "passwordHint": "8 caractères minimum",
     "resetTitle": "Réinitialiser mon mot de passe",
     "resetDone": "Mot de passe réinitialisé",
@@ -212,7 +212,9 @@
     "verifyHint": "Le code est valable 15 minutes. Pense à vérifier tes indésirables.",
     "perkFree": "Inscription gratuite en 2 minutes",
     "perkUnlimited": "Publie des avis illimités",
-    "perkModerated": "Une communauté modérée et bienveillante"
+    "perkModerated": "Une communauté modérée et bienveillante",
+    "guardianEmail": "Email d'un parent",
+    "guardianHint": "Ton parent reçoit un lien pour accepter ton compte. En attendant, tu peux lire mais pas publier."
   },
   "tag": {
     "notFound": "Sujet introuvable",

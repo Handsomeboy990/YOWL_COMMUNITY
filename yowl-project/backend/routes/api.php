@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\FollowController;
 use App\Http\Controllers\Api\GrowthController;
 use App\Http\Controllers\Api\HelpfulController;
 use App\Http\Controllers\Api\LegalPageController;
+use App\Http\Controllers\Api\ParentalConsentController;
 use App\Http\Controllers\Api\PasswordController;
 use App\Http\Controllers\Api\PollController;
 use App\Http\Controllers\Api\ReportController;
@@ -48,6 +49,7 @@ Route::middleware(['auth:sanctum'])->get('/user', function (Request $request) {
     // Le rappel de verification doit survivre au rechargement de la page :
     // sans cela il ne s'affiche qu'a l'instant de la connexion.
     $user['verification'] = $user->etatDeVerification();
+    $user['parental_consent_required'] = $user->awaitsParentalConsent();
 
     return $user;
 });
@@ -79,6 +81,13 @@ Route::get('/comments', [CommentController::class, 'index']);
 Route::get('/comments/{comment}', [CommentController::class, 'show']);
 Route::get('/kpi', [DashboardKPIController::class, 'getKPI']);
 
+// Accord parental d'un membre mineur (Code du numerique, article 446). Le
+// parent n'a pas de compte : le jeton du lien recu par email suffit.
+Route::get('/accord-parental/{token}', [ParentalConsentController::class, 'show'])->middleware('throttle:30,1');
+Route::post('/accord-parental/{token}/accepter', [ParentalConsentController::class, 'accept'])->middleware('throttle:10,1');
+Route::post('/accord-parental/{token}/refuser', [ParentalConsentController::class, 'refuse'])->middleware('throttle:10,1');
+Route::post('/accord-parental/{token}/retirer', [ParentalConsentController::class, 'revoke'])->middleware('throttle:10,1');
+
 // Formulaire de suggestion, ouvert aux visiteurs et limité en cadence
 Route::post('/suggestions', [SuggestionController::class, 'store'])->middleware('throttle:5,1');
 
@@ -91,16 +100,16 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::delete('/users/{user}', [UserController::class, 'destroy']);
 
     // La publication accepte jusqu'a 5 fichiers : cadence resserree.
-    Route::post('/reviews', [ReviewController::class, 'store'])->middleware('throttle:20,1');
-    Route::post('/reviews/{review}', [ReviewController::class, 'update'])->middleware('throttle:30,1');
+    Route::post('/reviews', [ReviewController::class, 'store'])->middleware(['parental', 'throttle:20,1']);
+    Route::post('/reviews/{review}', [ReviewController::class, 'update'])->middleware(['parental', 'throttle:30,1']);
     Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
     // Route::apiResource('reviews', ReviewController::class);
     // Route::apiResource('comments', CommentController::class);
-    Route::post('/comments', [CommentController::class, 'store']);
-    Route::patch('/comments/{comment}', [CommentController::class, 'update']);
+    Route::post('/comments', [CommentController::class, 'store'])->middleware('parental');
+    Route::patch('/comments/{comment}', [CommentController::class, 'update'])->middleware('parental');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
-    Route::post('/reviews/{review}/react', [ReviewReactionController::class, 'toggleReaction']);
-    Route::post('/comments/{comment}/react', [CommentReactionController::class, 'toggleReaction']);
+    Route::post('/reviews/{review}/react', [ReviewReactionController::class, 'toggleReaction'])->middleware('parental');
+    Route::post('/comments/{comment}/react', [CommentReactionController::class, 'toggleReaction'])->middleware('parental');
 
     // Abonnements aux notifications push
     Route::post('/push/subscribe', [\App\Http\Controllers\Api\PushSubscriptionController::class, 'store']);
@@ -115,7 +124,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // Abonnements : suivre un membre ou un tag
     Route::get('/follows', [FollowController::class, 'index']);
-    Route::post('/follows', [FollowController::class, 'store']);
+    Route::post('/follows', [FollowController::class, 'store'])->middleware('parental');
     Route::delete('/follows', [FollowController::class, 'destroy']);
     Route::get('/follows/suggestions', [FollowController::class, 'suggestions']);
 
@@ -137,15 +146,19 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/liens/existant', [ReviewController::class, 'existingForLink']);
 
     // Portabilite : partir avec ses donnees, pas seulement les effacer
+    // Etat et renvoi de la demande d'accord parental, pour le membre mineur
+    Route::get('/accord-parental', [ParentalConsentController::class, 'state']);
+    Route::post('/accord-parental/renvoyer', [ParentalConsentController::class, 'resend'])->middleware('throttle:3,10');
+
     Route::get('/mes-donnees', [DataExportController::class, 'summary']);
     Route::get('/mes-donnees/export', [DataExportController::class, 'export'])->middleware('throttle:5,10');
 
     // Sondages : un avis en forme compacte
-    Route::post('/reviews/{review}/poll', [PollController::class, 'store']);
-    Route::post('/polls/{poll}/vote', [PollController::class, 'vote'])->middleware('throttle:30,1');
+    Route::post('/reviews/{review}/poll', [PollController::class, 'store'])->middleware('parental');
+    Route::post('/polls/{poll}/vote', [PollController::class, 'vote'])->middleware(['parental', 'throttle:30,1']);
 
     // Utilite d'un avis, distincte du j'aime
-    Route::post('/reviews/{review}/helpful', [HelpfulController::class, 'toggle'])->middleware('throttle:60,1');
+    Route::post('/reviews/{review}/helpful', [HelpfulController::class, 'toggle'])->middleware(['parental', 'throttle:60,1']);
 
     // Avis enregistres
     Route::get('/bookmarks', [BookmarkController::class, 'index']);

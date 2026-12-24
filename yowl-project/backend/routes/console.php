@@ -21,3 +21,7 @@ Schedule::command('yowl:publish-scheduled')->everyFiveMinutes()->withoutOverlapp
 
 // Les signaux de presence au dela de la fenetre des cohortes ne sont plus lus.
 Schedule::command('yowl:prune-pings')->weeklyOn(0, '03:00');
+
+// Durées de conservation : comptes sans accord parental, comptes inactifs,
+// journal d'administration (Code du numerique, articles 383 et 433).
+Schedule::command('yowl:enforce-retention')->dailyAt('03:30');

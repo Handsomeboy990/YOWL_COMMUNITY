@@ -57,8 +57,8 @@
         <!-- Meme taille, meme position, et deux aplats plutot qu'un aplat face
              a un contour : un bouton borde sur fond blanc se lit comme
              l'option secondaire, meme a dimensions egales. Un refus plus
-             discret que l'acceptation n'est pas un choix libre, et la CNIL le
-             refuse explicitement. -->
+             discret que l'acceptation n'est pas un choix libre, et le Code du
+             numérique demande un consentement libre. -->
         <div class="mt-4 flex gap-2.5 sm:pl-13">
           <BaseButton variant="primary" size="sm" class="flex-1 sm:flex-none sm:w-44" @click="onAccepter">
             Accepter

@@ -54,6 +54,7 @@ export const useUserStore = defineStore('user', {
           username: data.username,
           email: data.email,
           birthdate: data.birthdate,
+          guardian_email: data.guardian_email || null,
           password: data.password,
           password_confirmation: data.password_confirmation,
         });
