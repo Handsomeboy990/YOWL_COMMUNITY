@@ -8,6 +8,7 @@ use App\Models\Block;
 use App\Models\Comment;
 use App\Models\Follow;
 use App\Models\User;
+use App\Support\AccountEraser;
 use App\Support\Media;
 use App\Support\Settings;
 use Exception;
@@ -166,43 +167,13 @@ class UserController extends Controller
             ], 422);
         }
 
-        // La suppression se faisait par un simple is_active a false : l'adresse,
-        // le pseudo, le nom, la photo et la date de naissance restaient en base
-        // indefiniment, alors que le produit annonce une suppression.
-        //
-        // Les donnees personnelles partent, les contributions restent
-        // rattachees a un compte anonyme pour ne pas trouer les discussions
-        // des autres membres.
-        $avatar = $user->picture;
-
-        $user->forceFill([
-            'username' => 'membre-supprime-'.$user->id,
-            'fullname' => 'Membre supprimé',
-            'email' => 'supprime-'.$user->id.'@yowl.invalid',
-            'picture' => null,
-            'birthdate' => null,
-            'password' => Hash::make(Str::random(40)),
-            'email_verified_at' => null,
-            'email_verification_code' => null,
-            'email_verification_expires_at' => null,
-            'email_verification_attempts' => 0,
-            'remember_token' => null,
-            'is_active' => false,
-            'anonymized_at' => now(),
-        ])->save();
-
-        if ($avatar) {
-            Media::delete($avatar);
-        }
-
-        $user->tokens()->delete();
-        $user->notifications()->delete();
-        $user->pushSubscriptions()->delete();
-        $user->syncRoles([]);
+        // Les donnees personnelles et les publications partent ensemble
+        // (Code du numerique, article 441) : voir AccountEraser.
+        AccountEraser::erase($user);
 
         return response()->json([
             'success' => true,
-            'message' => 'Compte supprimé. Tes données personnelles ont été effacées.',
+            'message' => 'Compte supprimé. Tes données personnelles et tes publications ont été effacées.',
         ]);
     }
 
@@ -253,6 +224,9 @@ class UserController extends Controller
                         ->where('blocked_id', $user->id)->exists()
                     : false,
                 'is_me' => $viewer?->id === $user->id,
+                // Le profil d'un mineur reste hors des moteurs de recherche.
+                // Ni l'âge ni la date de naissance ne sortent d'ici.
+                'noindex' => $user->isMinor(),
             ],
             'message' => 'Profile retrieved successfully.',
         ]);

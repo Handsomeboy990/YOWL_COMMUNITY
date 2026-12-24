@@ -76,8 +76,8 @@ class AccountLifecycleTest extends TestCase
         $this->assertFalse($user->is_active);
         $this->assertNotNull($user->anonymized_at);
 
-        // La contribution reste, pour ne pas trouer les discussions.
-        $this->assertDatabaseHas('reviews', ['id' => $review->id]);
+        // Les publications partent avec le compte (Code du numerique, art. 441).
+        $this->assertDatabaseMissing('reviews', ['id' => $review->id]);
     }
 
     public function test_a_deleted_account_cannot_sign_in_again(): void
