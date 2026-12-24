@@ -292,7 +292,8 @@ class GrowthAndSchedulingTest extends TestCase
     public function test_old_pings_are_pruned(): void
     {
         $membre = User::factory()->create();
-        ActivityPing::create(['user_id' => $membre->id, 'pinged_at' => now()->subDays(200)]);
+        // Au-delà de la durée réglée (395 jours par défaut).
+        ActivityPing::create(['user_id' => $membre->id, 'pinged_at' => now()->subDays(400)]);
         ActivityPing::create(['user_id' => $membre->id, 'pinged_at' => now()->subDays(10)]);
 
         $this->artisan('yowl:prune-pings')->assertExitCode(0);

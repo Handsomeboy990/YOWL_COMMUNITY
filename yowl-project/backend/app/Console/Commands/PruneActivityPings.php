@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class PruneActivityPings extends Command
 {
-    protected $signature = 'yowl:prune-pings {--days=120}';
+    protected $signature = 'yowl:prune-pings {--days=}';
 
     protected $description = 'Delete presence pings and audience visits older than the retention window';
 
@@ -17,9 +17,9 @@ class PruneActivityPings extends Command
      *
      * Un signal de présence par membre et par minute, une ligne par page
      * consultée : les deux tables grossissent vite et rien ne les relit
-     * au-delà de la fenêtre affichée. Quatre mois couvrent le J+30 de chaque
-     * cohorte encore au tableau de bord, et la plus large fenêtre d'audience,
-     * qui est de quatre-vingt-dix jours.
+     * au-delà de la fenêtre affichée. La durée se règle dans l'administration
+     * (retention.visits_days, 395 jours par défaut, au moins 30) : elle doit
+     * couvrir la plus large fenêtre d'audience affichée.
      *
      * Conserver au-delà n'apporte rien et va contre le principe de
      * minimisation : une donnée que personne ne lit n'a pas à être gardée.
@@ -30,7 +30,9 @@ class PruneActivityPings extends Command
      */
     public function handle(): int
     {
-        $limite = now()->subDays((int) $this->option('days'));
+        // La durée se règle dans l'administration (Conservation des données).
+        $jours = (int) ($this->option('days') ?: \App\Support\Settings::get('retention.visits_days', 395));
+        $limite = now()->subDays($jours);
 
         $signaux = ActivityPing::where('pinged_at', '<', $limite)->delete();
         $visites = PageVisit::where('visited_at', '<', $limite)->delete();
