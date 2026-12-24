@@ -62,7 +62,7 @@ class SettingController extends Controller
     public function uploadImage(Request $request)
     {
         $validated = $request->validate([
-            'image' => 'required|image|mimes:jpeg,jpg,png,webp,svg|max:2048',
+            'image' => 'required|image|mimes:jpeg,jpg,png,webp|max:2048',
             'key' => ['required', 'string'],
         ]);
 

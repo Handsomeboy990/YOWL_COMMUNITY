@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Closure;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -23,12 +25,30 @@ class LinkPreviewService
 
     private const CACHE_HOURS = 24;
 
+    private const MAX_REDIRECTS = 3;
+
+    /**
+     * Turns a host name into the addresses it points to. Injected so the
+     * tests decide what a name resolves to instead of asking the network.
+     *
+     * @var Closure(string): list<string>
+     */
+    private Closure $resolver;
+
+    /**
+     * @param  (Closure(string): list<string>)|null  $resolver
+     */
+    public function __construct(?Closure $resolver = null)
+    {
+        $this->resolver = $resolver ?? fn (string $host): array => self::resolve($host);
+    }
+
     /**
      * @return array{title: ?string, description: ?string, image: ?string, site_name: ?string}|null
      */
     public function fetch(string $url): ?array
     {
-        if (! $this->isFetchable($url)) {
+        if ($this->publicAddressOf($url) === null) {
             return null;
         }
 
@@ -41,18 +61,38 @@ class LinkPreviewService
     }
 
     /**
+     * Redirects are followed by hand, one hop at a time, because the address
+     * check has to run again on every hop: a public page answering 302 to
+     * an internal address would otherwise walk straight past it. Each
+     * request is also pinned to the address that was checked, so a name
+     * that resolves to something else a moment later reaches nothing new.
+     *
      * @return array{title: ?string, description: ?string, image: ?string, site_name: ?string}|null
      */
     private function download(string $url): ?array
     {
         try {
-            $response = Http::timeout(self::TIMEOUT)
-                ->withHeaders([
-                    'User-Agent' => 'YOWL-linkpreview/1.0 (+https://yowl.community)',
-                    'Accept' => 'text/html,application/xhtml+xml',
-                ])
-                ->withOptions(['allow_redirects' => ['max' => 3, 'strict' => true]])
-                ->get($url);
+            for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+                $address = $this->publicAddressOf($url);
+                if ($address === null) {
+                    return null;
+                }
+
+                $response = $this->request($url, $address);
+
+                if (! $response->redirect()) {
+                    break;
+                }
+
+                $location = $response->header('Location');
+                if (! $location) {
+                    return null;
+                }
+                $url = $this->absoluteUrl($location, $url);
+                if ($url === null) {
+                    return null;
+                }
+            }
 
             if (! $response->successful()) {
                 return null;
@@ -73,6 +113,56 @@ class LinkPreviewService
 
             return null;
         }
+    }
+
+    private function request(string $url, string $address): Response
+    {
+        $parts = parse_url($url);
+        $host = trim($parts['host'], '[]');
+        $port = $parts['port'] ?? (($parts['scheme'] === 'https') ? 443 : 80);
+        $pinned = str_contains($address, ':') ? '['.$address.']' : $address;
+
+        return Http::timeout(self::TIMEOUT)
+            ->withHeaders([
+                'User-Agent' => 'YOWL-linkpreview/1.0 (+https://yowl.community)',
+                'Accept' => 'text/html,application/xhtml+xml',
+            ])
+            ->withOptions([
+                'allow_redirects' => false,
+                'curl' => [CURLOPT_RESOLVE => [$host.':'.$port.':'.$pinned]],
+            ])
+            ->get($url);
+    }
+
+    /**
+     * Resolve a Location header against the page that sent it.
+     */
+    private function absoluteUrl(string $location, string $base): ?string
+    {
+        $location = trim($location);
+
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $location)) {
+            return $location;
+        }
+
+        $parts = parse_url($base);
+        if (! $parts || empty($parts['scheme']) || empty($parts['host'])) {
+            return null;
+        }
+
+        $origin = $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+
+        if (str_starts_with($location, '//')) {
+            return $parts['scheme'].':'.$location;
+        }
+        if (str_starts_with($location, '/')) {
+            return $origin.$location;
+        }
+
+        $path = $parts['path'] ?? '/';
+        $directory = substr($path, 0, (int) strrpos($path, '/') + 1);
+
+        return $origin.$directory.$location;
     }
 
     /**
@@ -163,33 +253,75 @@ class LinkPreviewService
     }
 
     /**
-     * Refuse anything that is not a public http address.
+     * The public address a URL may be fetched from, or null when it must not
+     * be fetched at all.
      *
      * Without this the endpoint would happily fetch http://localhost or a
      * private address on behalf of whoever pasted it, which turns the server
-     * into a probe of its own network.
+     * into a probe of its own network. Every address a name resolves to is
+     * checked, IPv6 included: one private answer is enough to refuse.
      */
-    private function isFetchable(string $url): bool
+    private function publicAddressOf(string $url): ?string
     {
         $parts = parse_url($url);
-        if (! $parts || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
-            return false;
+        if (! $parts || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
+            return null;
         }
 
-        $host = $parts['host'] ?? '';
+        $host = strtolower(trim($parts['host'] ?? '', '[]'));
         if ($host === '' || $host === 'localhost' || str_ends_with($host, '.localhost')) {
-            return false;
+            return null;
         }
 
-        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : gethostbyname($host);
-        if (! filter_var($ip, FILTER_VALIDATE_IP)) {
-            return false;
+        $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : ($this->resolver)($host);
+        if ($addresses === []) {
+            return null;
         }
 
+        foreach ($addresses as $address) {
+            if (! self::isPublic($address)) {
+                return null;
+            }
+        }
+
+        return $addresses[0];
+    }
+
+    private static function isPublic(string $address): bool
+    {
+        // ::ffff:10.0.0.1 is 10.0.0.1 in disguise.
+        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $address, $m)) {
+            $address = $m[1];
+        }
+
+        // The global range also leaves out shared, documentation and
+        // benchmarking blocks that the private and reserved flags let through.
         return (bool) filter_var(
-            $ip,
+            $address,
             FILTER_VALIDATE_IP,
-            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+            FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function resolve(string $host): array
+    {
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA) ?: [];
+        $addresses = [];
+        foreach ($records as $record) {
+            $addresses[] = $record['ip'] ?? $record['ipv6'] ?? null;
+        }
+        $addresses = array_values(array_filter($addresses));
+
+        if ($addresses === []) {
+            $fallback = gethostbyname($host);
+            if ($fallback !== $host) {
+                $addresses[] = $fallback;
+            }
+        }
+
+        return $addresses;
     }
 }
