@@ -163,6 +163,7 @@
             <!-- Rappel de verification, dans le flux et non flottant : il
                  pousse le contenu vers le bas au lieu de le recouvrir. -->
             <EmailVerificationBanner />
+            <ParentalConsentBanner />
 
             <main id="contenu-principal" tabindex="-1" class="w-full min-h-[calc(100vh-4rem)] pb-24 lg:pb-8">
                 <slot />
@@ -237,6 +238,7 @@ import NotificationPanel from '@/components/layouts/NotificationPanel.vue';
 
 import Icon from '@/components/ui/Icon.vue';
 import EmailVerificationBanner from '@/components/layouts/EmailVerificationBanner.vue';
+import ParentalConsentBanner from '@/components/layouts/ParentalConsentBanner.vue';
 import { railActif } from '@/composables/useRail';
 const route = useRoute();
 const router = useRouter();

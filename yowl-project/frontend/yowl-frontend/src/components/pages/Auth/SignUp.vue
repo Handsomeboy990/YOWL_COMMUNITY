@@ -107,6 +107,19 @@
               required
             />
 
+            <!-- Moins de 18 ans : un parent accepte le compte (Code du
+                 numerique du Benin, article 446). -->
+            <BaseInput
+              v-if="isMinor"
+              v-model="form.guardian_email"
+              :label="t('auth.guardianEmail')"
+              type="email"
+              placeholder="parent@exemple.com"
+              icon="envelope"
+              :hint="t('auth.guardianHint')"
+              required
+            />
+
             <div class="grid sm:grid-cols-2 gap-4">
               <BaseInput
                 v-model="form.password"
@@ -199,6 +212,7 @@ const form = ref({
   username: '',
   email: '',
   birthdate: '',
+  guardian_email: '',
   password: '',
   password_confirmation: '',
   agreeTerms: false,
@@ -214,6 +228,8 @@ function calculateAge(dateString) {
   }
   return age;
 }
+
+const isMinor = computed(() => !!form.value.birthdate && calculateAge(form.value.birthdate) < 18);
 
 const validate = () => {
   if (!form.value.firstname.trim() || form.value.firstname.trim().length < 2) {
@@ -232,11 +248,17 @@ const validate = () => {
     return 'La date de naissance est obligatoire.';
   }
   const age = calculateAge(form.value.birthdate);
-  if (age < 13) {
-    return "Désolé, tu es trop jeune pour rejoindre la communauté YOWL. Reviens à tes 13 ans !";
+  if (Number.isNaN(age) || age < 0 || age > 120 || new Date(form.value.birthdate) > new Date()) {
+    return 'La date de naissance ne semble pas correcte.';
   }
-  if (age > 35) {
-    return 'Désolé, la communauté YOWL est réservée aux 13-35 ans.';
+  if (isMinor.value) {
+    const parent = form.value.guardian_email.trim().toLowerCase();
+    if (!parent) {
+      return "Comme tu as moins de 18 ans, indique l'adresse email d'un parent : il devra accepter ton compte.";
+    }
+    if (parent === form.value.email.trim().toLowerCase()) {
+      return "L'adresse du parent doit être différente de la tienne.";
+    }
   }
   if (!form.value.password || form.value.password.length < 8) {
     return 'Le mot de passe doit contenir au moins 8 caractères.';

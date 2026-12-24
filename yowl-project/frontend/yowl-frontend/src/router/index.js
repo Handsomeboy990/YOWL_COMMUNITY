@@ -37,6 +37,7 @@ const Summary = () => import('@/components/pages/profil/Summary.vue');
 const TagDirectory = () => import('@/views/TagDirectory.vue');
 const TagFeed = () => import('@/views/TagFeed.vue');
 const Unsubscribe = () => import('@/components/pages/Unsubscribe.vue');
+const ParentalConsent = () => import('@/components/pages/ParentalConsent.vue');
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -182,6 +183,14 @@ const router = createRouter({
             meta: { slug: 'faq' },
         },
         {
+            // Ouverte par le parent depuis l'email, sans compte. Hors index :
+            // le jeton est dans l'adresse.
+            path: '/accord-parental/:token',
+            name: 'parental-consent',
+            component: ParentalConsent,
+            meta: { bare: true },
+        },
+        {
             // Atteinte depuis un email, sans connexion.
             path: '/desinscription/:token',
             name: 'unsubscribe',
@@ -287,6 +296,7 @@ const SEO_PAR_ROUTE = {
     'my-reviews': { titre: 'Mes avis', robots: PRIVE },
     onboarding: { titre: 'Bienvenue', robots: PRIVE },
     unsubscribe: { titre: 'Désinscription', robots: PRIVE },
+    'parental-consent': { titre: 'Accord parental', robots: PRIVE },
     'admin-dashboard': { titre: 'Administration', robots: PRIVE },
     'not-found': { titre: 'Page introuvable', robots: PRIVE },
 };
