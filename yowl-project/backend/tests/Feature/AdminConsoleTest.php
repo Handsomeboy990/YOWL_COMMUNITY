@@ -43,7 +43,8 @@ class AdminConsoleTest extends TestCase
 
         $response->assertStatus(200);
         $keys = collect($response->json('data'))->pluck('key');
-        $this->assertContains('registration.age_max', $keys);
+        $this->assertContains('retention.inactive_months', $keys);
+        $this->assertNotContains('registration.age_max', $keys);
         $this->assertContains('registration.open', $keys);
     }
 
@@ -57,35 +58,24 @@ class AdminConsoleTest extends TestCase
     public function test_an_out_of_range_value_is_refused(): void
     {
         $this->actingAs($this->admin(), 'sanctum')
-            ->patchJson('/api/admin/settings', ['settings' => ['registration.age_min' => 4]])
+            ->patchJson('/api/admin/settings', ['settings' => ['retention.inactive_months' => 2]])
             ->assertStatus(422);
     }
 
-    public function test_raising_the_age_limit_lets_an_older_member_register(): void
+    public function test_there_is_no_age_limit_at_registration_any_more(): void
     {
         Mail::fake();
         $this->admin();
 
-        $payload = fn (string $email) => [
+        // Plus de borne haute : une personne de 48 ans s'inscrit.
+        $this->postJson('/api/register', [
             'username' => 'nouveau'.rand(1000, 9999),
             'fullname' => 'Nouveau Membre',
-            'email' => $email,
+            'email' => 'apres@example.com',
             'password' => 'Password-1234',
             'password_confirmation' => 'Password-1234',
             'birthdate' => now()->subYears(48)->format('Y-m-d'),
-        ];
-
-        // Avec la borne par defaut a 35 ans, la personne est refusee.
-        $this->postJson('/api/register', $payload('avant@example.com'))->assertStatus(422);
-
-        // L'administration retire la borne haute.
-        $this->actingAs($this->admin(), 'sanctum')
-            ->patchJson('/api/admin/settings', ['settings' => ['registration.age_max' => null]])
-            ->assertStatus(200);
-
-        $this->app->make('auth')->forgetGuards();
-
-        $this->postJson('/api/register', $payload('apres@example.com'))->assertStatus(200);
+        ])->assertStatus(200);
     }
 
     public function test_closing_registration_refuses_new_accounts(): void
@@ -114,7 +104,7 @@ class AdminConsoleTest extends TestCase
         $admin = $this->admin();
 
         $this->actingAs($admin, 'sanctum')
-            ->patchJson('/api/admin/settings', ['settings' => ['registration.age_max' => 40]])
+            ->patchJson('/api/admin/settings', ['settings' => ['retention.inactive_months' => 36]])
             ->assertStatus(200);
 
         $this->assertDatabaseHas('audit_logs', [

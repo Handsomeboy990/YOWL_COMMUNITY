@@ -40,8 +40,12 @@ class AuthenticatedSessionController extends Controller
         // une salve de mauvais mots de passe épuiserait le délai de grâce sans
         // que personne ne soit jamais entré.
         $user->increment('login_count');
+        // La dernière connexion fait courir le délai d'inactivité, et une
+        // connexion annule l'avertissement déjà envoyé.
+        $user->forceFill(['last_login_at' => now(), 'inactivity_warned_at' => null])->save();
 
         $user['roles'] = $user->getRoleNames();
+        $user['parental_consent_required'] = $user->awaitsParentalConsent();
 
         return response()->json([
             'success' => true,
