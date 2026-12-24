@@ -13,6 +13,7 @@ use App\Models\ReviewReaction;
 use App\Models\Suggestion;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\DemoData;
 use App\Support\FeedScore;
 use App\Support\LinkNormaliser;
 use App\Support\SeedImage;
@@ -34,7 +35,7 @@ class MassCommunitySeeder extends Seeder
      * d'effacer autre chose que ce qui a ete pose : reconnaitre qu'un jeu de
      * donnees est deja en base, et le retirer.
      */
-    private const DOMAINE_SEED = 'yowl.test';
+    private const DOMAINE_SEED = DemoData::DOMAIN;
 
     /** Nombre de membres à créer. */
     private const MEMBRES = 1500;
@@ -221,27 +222,16 @@ class MassCommunitySeeder extends Seeder
     /**
      * Retire le jeu de données précédent, et lui seul.
      *
-     * Les avis, commentaires, réactions, abonnements, enregistrements et
-     * signalements partent en cascade avec leur auteur. Les suggestions, elles,
-     * sont rattachées par une clé nullable : sans suppression explicite elles
-     * survivraient à leur auteur, orphelines et impossibles à distinguer
-     * ensuite d'une vraie suggestion.
-     *
-     * Les tags restent : ils sont partagés avec le reste du site.
+     * Ce qu'il faut retirer, et dans quel ordre, vit dans DemoData : la
+     * commande yowl:purge-demo s'en sert aussi, et les deux ne doivent pas
+     * diverger. Les tags restent, ils sont partagés avec le reste du site.
      */
     private function purgerLeSeedPrecedent(int $total): void
     {
         $this->command?->info('Retrait du jeu de données précédent ('.$total.' comptes)...');
         $barre = $this->command?->getOutput()->createProgressBar($total);
 
-        User::where('email', 'like', '%@'.self::DOMAINE_SEED)
-            ->select('id')
-            ->chunkById(200, function ($lot) use ($barre) {
-                $ids = $lot->pluck('id');
-                DB::table('suggestions')->whereIn('user_id', $ids)->delete();
-                User::whereIn('id', $ids)->delete();
-                $barre?->advance($ids->count());
-            });
+        DemoData::purge(fn (int $n) => $barre?->advance($n));
 
         $barre?->finish();
         $this->command?->newLine(2);
