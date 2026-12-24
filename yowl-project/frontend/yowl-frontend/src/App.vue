@@ -30,6 +30,9 @@
       :toast-options="{ class: 'yowl-toast' }"
     />
 
+    <!-- Prévient quand l'API se réveille, au lieu d'une erreur réseau -->
+    <ServerWakingNotice />
+
     <!-- Dialogue de confirmation pilote par useConfirm() -->
     <ConfirmDialog />
 
@@ -49,6 +52,7 @@ import 'vue-sonner/style.css';
 import AppShell from '@/components/layouts/AppShell.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import ConsentBanner from '@/components/ui/ConsentBanner.vue';
+import ServerWakingNotice from '@/components/ui/ServerWakingNotice.vue';
 
 const route = useRoute();
 </script>

@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useUserStore } from "@/stores/user";
 import { normaliserBaseUrl } from "@/services/baseUrl";
+import { installWakeRetry } from "@/services/apiWake";
 
 /**
  *  **Axios instance for using api endpoints**
@@ -25,6 +26,10 @@ api.interceptors.request.use((config) => {
     }
     return config;
 });
+
+// Une API endormie se réveille en une minute : les lectures sont retentées
+// plutôt que de tomber en erreur réseau à la première tentative.
+installWakeRetry(api);
 
 // Response interceptor for better error handling
 api.interceptors.response.use(
