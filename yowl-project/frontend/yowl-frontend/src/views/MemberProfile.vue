@@ -87,6 +87,7 @@ import api from '@/services/apiService';
 import { getStorageUrl } from '@/config';
 import { useNotify, apiErrorMessage } from '@/composables/useNotify';
 import { useConfirm } from '@/composables/useConfirm';
+import { usePageMeta } from '@/composables/usePageMeta';
 
 import Icon from '@/components/ui/Icon.vue';
 const { t } = useI18n();
@@ -175,4 +176,9 @@ async function toggleBlock() {
 
 // Passer d'un profil à un autre par une mention doit recharger la page.
 watch(() => route.params.username, load, { immediate: true });
+
+// Le profil d'un membre mineur ne doit pas finir dans un moteur de recherche.
+usePageMeta(() => (member.value
+  ? { title: member.value.fullname || member.value.username, robots: member.value.noindex ? 'noindex, nofollow' : undefined }
+  : null));
 </script>
